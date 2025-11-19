@@ -1,0 +1,248 @@
+// views/calendar.pug
+doctype html
+html
+  head
+    title= title
+    style.
+      /* スタイル定義 レイアウト*/
+      body { font-family: Arial, sans-serif; } 
+      .calendar { width: 80%; margin: 20px auto; border-collapse: collapse; } /*幅80%で中央寄せ*/
+      .calendar th, .calendar td { border: 1px solid #ccc; text-align: center; padding: 10px; height: 100px; vertical-align: top; cursor: pointer; } /*セルの高さを固定して、ページの上部に配置*/
+      .header { display: flex; justify-content: space-between; align-items: center; width: 80%; margin: 20px auto; }
+      .header-controls { display: flex; align-items: center; }
+      .day-name { background-color: #f0f0f0; } //背景が白
+      .not-current-month { color: #aaa; background-color: #eee; }
+      .today { background-color: #ffc; font-weight: bold; border: 2px solid orange; } /*今日が黄色*/
+      .sunday { color: red; } /*土曜日が青*/
+      .saturday { color: blue; } /*日曜日が赤*/
+      .task-item { font-size: 0.8em; margin-top: 5px; background-color: #d1e7dd; padding: 2px 5px; border-radius: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; } /*見栄えを整える*/
+      .form-container { width: 80%; margin: 0 auto 30px; padding: 15px; border: 1px solid #ccc; border-radius: 5px; text-align: left; }
+      .form-container input[type="text"], .form-container input[type="date"], .form-container textarea { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+      .form-container button { padding: 10px 15px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+
+      /* モーダル用のスタイル */
+      .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); } /*日付クリック時に、詳細表示*/
+      /*透過*/
+      .modal-content { background-color: #fefefe; margin: 15% auto; padding: 20px; border: 1px solid #888; width: 40%; text-align: left; }
+      .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; }
+      .close:hover, .close:focus { color: #000; text-decoration: none; cursor: pointer; }
+      
+      /* フォームを初期状態で非表示にするクラス */
+      .hidden { display: none; }
+
+  body
+    // アプリケーションのメインタイトル
+    //配置
+    h1(style='text-align: center; margin-top: 20px; color: #edf0eaff; background-color: rgb(0, 94, 138);') タスク管理アプリ
+
+    // フォーム表示切替ボタン
+    .form-toggle-area(style='width: 80%; margin: 20px auto; text-align: center;')
+      //ボタンとフォームの表示切替
+      button#toggleFormButton(type='button' style='padding: 10px 20px; background-color: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;') 予定を追加する
+
+    // 予定追加フォーム
+    //フォームのタイトル
+    #addTaskForm.form-container.hidden
+      h2 予定の新規追加
+      form(method='POST' action='/add-task')
+        label(for='date') 日付:
+        input(type='date' id='date' name='date' required)
+        
+        label(for='title') タイトル:
+        input(type='text' id='title' name='title' required)
+        
+        label(for='description') 詳細:
+        textarea(id='description' name='description' rows='2')
+        
+        button(type='submit') 予定を登録
+
+    // モーダルウィンドウの構造
+    #taskModal.modal
+      .modal-content
+        span.close &times;
+        h2#modalDateDetails 
+        div#modalTaskList
+
+    .header
+      .header-controls
+        a(href='/logout' style='font-size: 0.9em; color: #dc3545; text-decoration: none; margin-right: 20px;') ログアウト
+      
+      // アプリケーションの固定タイトル (削除または修正。重複するため、上記で追加したものを残します。)
+      // 以前の h1(style='margin-right: 20px; font-size: 1.5em; color: #333;') マイカレンダー の位置がここでした。
+
+      h1
+        a(href=`/${calendar.prevMonth}`) &lt;
+      h1 #{calendar.monthName} #{calendar.year}
+      h1
+        a(href=`/${calendar.nextMonth}`) &gt;
+      .header-controls
+
+    table.calendar
+      thead
+        tr
+          th.day-name.sunday 日
+          th.day-name 月
+          th.day-name 火
+          th.day-name 水
+          th.day-name 木
+          th.day-name 金
+          th.day-name.saturday 土
+      tbody
+        - for (let i = 0; i < calendar.days.length; i++) {
+            - const day = calendar.days[i];
+            - const dayIndex = moment(day.date).day();
+            
+            - if (dayIndex === 0)
+                tr
+
+            // tdにクリックイベントを追加
+            td(
+              class={
+                'not-current-month': !day.isCurrentMonth, 
+                'today': day.isToday,
+                'sunday': dayIndex === 0,
+                'saturday': dayIndex === 6
+              }
+              data-date=day.date
+              onclick=`showDayDetails('${day.date}', '${moment(day.date).format('YYYY年M月D日')}')`
+            )
+              // 日付番号
+              div.date-number= day.dayOfMonth
+
+              // タスクリスト
+              - if (day.tasks && day.tasks.length > 0)
+                div.task-list
+                  - for (let task of day.tasks)
+                    div.task-item(
+                        data-task-id=task.id
+                        title=task.description
+                    )= task.title
+        - }
+    
+    // JavaScriptロジック
+    script.
+      const modal = document.getElementById('taskModal');
+      const closeBtn = document.getElementsByClassName('close')[0];
+      const modalTaskList = document.getElementById('modalTaskList');
+      const modalDateDetails = document.getElementById('modalDateDetails');
+      
+      const currentYear = '#{calendar.year}';
+      const currentMonth = '#{calendar.month}';
+
+      const toggleFormButton = document.getElementById('toggleFormButton');
+      const addTaskForm = document.getElementById('addTaskForm');
+      const dateInputField = document.getElementById('date');
+
+      // フォーム表示切り替えロジック
+      toggleFormButton.addEventListener('click', () => {
+        addTaskForm.classList.toggle('hidden');
+        
+        if (addTaskForm.classList.contains('hidden')) {
+          toggleFormButton.textContent = '予定を追加する';
+        } else {
+          toggleFormButton.textContent = 'フォームを非表示にする';
+        }
+      });
+
+      closeBtn.onclick = function() { modal.style.display = 'none'; }
+      window.onclick = function(event) { if (event.target == modal) { modal.style.display = 'none'; } }
+
+      // 日付クリック時に詳細を取得・表示し、フォームを操作する関数
+      async function showDayDetails(date, formattedDate) {
+        // 1. フォームの日付を更新し、フォームを表示する
+        dateInputField.value = date;
+        if (addTaskForm.classList.contains('hidden')) {
+          addTaskForm.classList.remove('hidden');
+          toggleFormButton.textContent = 'フォームを非表示にする';
+        }
+        
+        // 2. モーダル表示ロジック
+        modalDateDetails.textContent = formattedDate + ' の予定';
+        modalTaskList.innerHTML = '読み込み中...';
+        
+        try {
+          const response = await fetch(`/api/tasks/${date}`);
+          if (!response.ok) throw new Error('Network response was not ok');
+          
+          const tasks = await response.json();
+          modalTaskList.innerHTML = ''; 
+          
+          if (tasks.length === 0) {
+            modalTaskList.innerHTML = '<p>この日の予定はありません。</p>';
+          } else {
+            tasks.forEach(task => {
+              // 編集と削除を兼ねたフォームを生成
+              const taskForm = document.createElement('form');
+              taskForm.method = 'POST';
+              taskForm.action = '/edit-task'; // デフォルトアクションは編集
+
+              taskForm.innerHTML = `
+                <div style="margin-bottom: 10px; border: 1px solid #ddd; padding: 10px; border-radius: 4px;">
+                  
+                  <label>タイトル:</label>
+                  <input type="text" name="title" value="${task.title}" required style="width: 100%; padding: 5px; margin-bottom: 5px; box-sizing: border-box;">
+
+                  <label>日付:</label>
+                  <input type="date" name="date" value="${task.date}" required style="width: 100%; padding: 5px; margin-bottom: 5px; box-sizing: border-box;">
+                  
+                  <label>詳細:</label>
+                  <textarea name="description" rows="2" style="width: 100%; padding: 5px; margin-bottom: 10px; box-sizing: border-box;">${task.description || ''}</textarea>
+
+                  <input type="hidden" name="id" value="${task.id}">
+                  <input type="hidden" name="currentYear" value="${currentYear}">
+                  <input type="hidden" name="currentMonth" value="${currentMonth}">
+                  
+                  <div style="display: flex; justify-content: space-between;">
+                      <button type="submit" style="flex-grow: 1; background-color: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 3px; cursor: pointer; margin-right: 5px;">更新</button>
+                      
+                      <button type="button" 
+                              onclick="deleteTask(${task.id}, '${currentYear}', '${currentMonth}')"
+                              style="flex-grow: 1; background-color: #dc3545; color: white; border: none; padding: 8px 15px; border-radius: 3px; cursor: pointer; margin-left: 5px;">削除</button>
+                  </div>
+                </div>
+                <hr>
+              `;
+              modalTaskList.appendChild(taskForm);
+            });
+          }
+          
+        } catch (error) {
+          console.error('Fetching tasks failed:', error);
+          modalTaskList.innerHTML = '<p>予定の読み込み中にエラーが発生しました。</p>';
+        }
+
+        modal.style.display = 'block';
+      }
+
+      // 削除専用の関数 (削除リクエストを生成・送信)
+      function deleteTask(taskId, currentYear, currentMonth) {
+          if (!confirm('この予定を削除してもよろしいですか？')) {
+              return;
+          }
+          
+          const tempForm = document.createElement('form');
+          tempForm.method = 'POST';
+          tempForm.action = '/delete-task';
+          
+          const idInput = document.createElement('input');
+          idInput.type = 'hidden';
+          idInput.name = 'id';
+          idInput.value = taskId;
+          
+          const yearInput = document.createElement('input');
+          yearInput.type = 'hidden';
+          yearInput.name = 'currentYear';
+          yearInput.value = currentYear;
+
+          const monthInput = document.createElement('input');
+          monthInput.type = 'hidden';
+          monthInput.name = 'currentMonth';
+          monthInput.value = currentMonth;
+          
+          tempForm.appendChild(idInput);
+          tempForm.appendChild(yearInput);
+          tempForm.appendChild(monthInput);
+          
+          document.body.appendChild(tempForm);
+          tempForm.submit();
+      }

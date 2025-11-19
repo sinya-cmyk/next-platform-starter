@@ -1,0 +1,48 @@
+// views/auth.pug
+doctype html
+html
+  head
+    title #{isLogin ? 'ログイン' : 'サインアップ'}
+    style.
+      /* 認証画面をカレンダーのコンテンツ幅 (80%) に合わせる */
+      body { 
+        font-family: Arial, sans-serif; 
+        /* 中央強制配置を解除し、通常のドキュメントフローに戻す */
+        background-color: #f4f4f4; 
+      }
+      .auth-container { 
+        background-color: white; 
+        padding: 40px; 
+        border-radius: 8px; 
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); 
+        
+        /* カレンダーと同じ幅 (80%) と中央寄せを設定 */
+        width: 80%; 
+        margin: 50px auto; 
+        
+        text-align: center; 
+      }
+      h2 { margin-bottom: 20px; }
+      .error { color: red; margin-bottom: 15px; font-weight: bold; }
+      input[type="text"], input[type="password"] { width: 50%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; } /* ★ 入力フィールドの幅を50%に変更 */
+      button { width: 50%; padding: 10px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; } /* ★ ボタンの幅を50%に変更 */
+      button:hover { background-color: #0056b3; }
+      .toggle-link { margin-top: 15px; font-size: 0.9em; }
+
+  body
+    .auth-container
+      h2 #{isLogin ? 'ログイン' : 'サインアップ'}
+
+      if error
+        .error= error
+
+      form(method='POST' action=isLogin ? '/login' : '/signup')
+        input(type='text' name='username' placeholder='ユーザー名' required)
+        input(type='password' name='password' placeholder='パスワード' required)
+        button(type='submit') #{isLogin ? 'ログイン' : 'アカウント作成'}
+
+      .toggle-link
+        if isLogin
+          a(href='/signup') アカウントをお持ちでない方はこちら
+        else
+          a(href='/login') すでにアカウントをお持ちの方はこちら

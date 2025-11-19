@@ -1,0 +1,17 @@
+h1 {
+  color: #ffffe1;
+  background-color: rgb(0, 94, 138);
+  text-align: center;
+  margin: 0;
+}
+
+body {
+  font: 35px "Lucida Grande", Helvetica, Arial, sans-serif;
+  color: #6e6e6e;
+  background-color: rgb(245, 252, 255);
+  padding: 5px;
+}
+
+p {
+  font-size: 16pt;
+}
